@@ -59,6 +59,11 @@ h2{font-size:14px;margin:0;font-weight:650}
 .usel:focus{outline:none;border-color:var(--accent)}
 .eps-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .eps-line label{font-size:12px;color:var(--muted)}
+.mat-line{display:flex;align-items:center;gap:8px;margin-bottom:3px}
+.mat-line label{font-size:12px;color:var(--muted);white-space:nowrap}
+.mat-sel{flex:1;min-width:0;height:34px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text);padding:0 6px;font:500 12px var(--sans)}
+.mat-sel:focus{outline:none;border-color:var(--accent)}
+.mat-src{font-size:10.5px;line-height:1.35;color:var(--muted);margin:0 0 9px;min-height:14px}
 .eps{width:84px;height:34px;flex:none}
 .seg{display:inline-flex;background:var(--seg);border-radius:8px;padding:2px}
 .seg button{border:0;background:transparent;color:var(--muted);font:600 11.5px var(--sans);padding:4px 9px;border-radius:6px;cursor:pointer}
@@ -190,6 +195,11 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   <section role="tabpanel" id="panel-wave" data-panel="wave" aria-labelledby="tab-wave" hidden>
     <div class="card">
       <div class="card-head"><h2>波长计算</h2><span class="hint">λ = c / (f√ε)</span></div>
+      <div class="mat-line">
+        <label for="wave-material">介质预设</label>
+        <select class="mat-sel" id="wave-material" aria-label="均匀介质预设"></select>
+      </div>
+      <p class="mat-src" id="wave-mat-src">自定义 εr；微带线请切换到 εeff 后手填。</p>
       <div class="eps-line">
         <label for="wave-eps" id="eps-label">相对介电常数 εr</label>
         <input class="num eps" id="wave-eps" inputmode="decimal" autocomplete="off" spellcheck="false" value="1" aria-label="相对介电常数">
@@ -317,11 +327,34 @@ const RES_DECADES = [
   { label: '10–100 kΩ', d: 4 }, { label: '100 kΩ–1 MΩ', d: 5 },
   { label: '1–10 MΩ', d: 6 }
 ];
+const MATERIALS = [
+  { id: 'vacuum', group: '基础', label: '真空', eps: 1, note: 'εr = 1（定义值）', source: 'SI 定义' },
+  { id: 'air', group: '基础', label: '干燥空气', eps: 1.000536, note: 'εr = 1.000536 @20°C, 1 atm', source: 'IUPAC 1981' },
+  { id: 'ptfe', group: '通用', label: 'PTFE（未填充）', eps: 2.1, note: 'εr = 2.1，60 Hz–2 GHz', source: 'DuPont PTFE 手册' },
+  { id: 'fep', group: '通用', label: 'FEP', eps: 2.1, note: 'εr = 2.1 @1 MHz', source: 'DuPont / Crest 数据' },
+  { id: 'pfa', group: '通用', label: 'PFA', eps: 2.1, note: 'εr = 2.1 @1 MHz', source: 'DuPont / Crest 数据' },
+  { id: 'fr4', group: '通用', label: 'FR4（通用）', eps: 4.4, note: 'εr ≈ 4.4（常见 4.2–4.8）', source: '行业常用值，建议以板厂 datasheet 为准' },
+  { id: 'fr4-370hr', group: '通用', label: 'FR4（Isola 370HR）', eps: 4.04, note: 'εr = 4.04 @2 GHz（10 GHz 为 3.92）', source: 'Isola 370HR datasheet' },
+  { id: 'rt5880', group: 'Rogers PTFE', label: 'RT/duroid 5880', eps: 2.2, note: 'process / design 2.20 @10 GHz', source: 'Rogers RT/duroid 数据' },
+  { id: 'rt5870', group: 'Rogers PTFE', label: 'RT/duroid 5870', eps: 2.33, note: 'process / design 2.33 @10 GHz', source: 'Rogers RT/duroid 数据' },
+  { id: 'rt5880lz', group: 'Rogers PTFE', label: 'RT/duroid 5880LZ', eps: 2, note: 'process / design 2.00 @10 GHz', source: 'Rogers RT/duroid 数据' },
+  { id: 'rt6006', group: 'Rogers PTFE', label: 'RT/duroid 6006', eps: 6.15, note: 'process 6.15 / design 6.45 @10 GHz', source: 'Rogers RT/duroid datasheet' },
+  { id: 'rt6010', group: 'Rogers PTFE', label: 'RT/duroid 6010.2LM', eps: 10.2, note: 'process 10.2 / design 10.7 @10 GHz', source: 'Rogers RT/duroid datasheet' },
+  { id: 'ro3003', group: 'Rogers PTFE', label: 'RO3003', eps: 3, note: 'process / design 3.00 @10 GHz', source: 'Rogers RO3000 datasheet' },
+  { id: 'ro3035', group: 'Rogers PTFE', label: 'RO3035', eps: 3.5, note: 'process 3.50 / design 3.60 @10 GHz', source: 'Rogers RO3000 datasheet' },
+  { id: 'ro3006', group: 'Rogers PTFE', label: 'RO3006', eps: 6.15, note: 'process 6.15 / design 6.50 @10 GHz', source: 'Rogers RO3000 datasheet' },
+  { id: 'ro3010', group: 'Rogers PTFE', label: 'RO3010', eps: 10.2, note: 'process 10.2 / design 11.2 @10 GHz', source: 'Rogers RO3000 datasheet' },
+  { id: 'ro4003c', group: 'Rogers 碳氢', label: 'RO4003C', eps: 3.38, note: 'process 3.38 / design 3.55 @10 GHz', source: 'Rogers RO4000 datasheet' },
+  { id: 'ro4350b', group: 'Rogers 碳氢', label: 'RO4350B', eps: 3.48, note: 'process 3.48 / design 3.66 @10 GHz', source: 'Rogers RO4000 datasheet' },
+  { id: 'ro4835', group: 'Rogers 碳氢', label: 'RO4835', eps: 3.48, note: 'process 3.48 / design 3.66 @10 GHz', source: 'Rogers RO4835 datasheet' },
+  { id: 'ro4730g3', group: 'Rogers 碳氢', label: 'RO4730G3', eps: 3, note: 'process 3.00 / design 2.98 @10 GHz', source: 'Rogers RO4700 datasheet' },
+  { id: 'ro4725jxr', group: 'Rogers 碳氢', label: 'RO4725JXR', eps: 2.55, note: 'process 2.55 / design 2.64 @10 GHz', source: 'Rogers RO4700 datasheet' }
+];
 const $ = id => document.getElementById(id);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const state = {
   lenM: 10 * MIL, gamma: 1 / 3, mw: 1000,
-  hz: 2.4e9, eps: 1, epsMode: 'er', waveSide: 'f',
+  hz: 2.4e9, eps: 1, epsMode: 'er', waveSide: 'f', material: '',
   fUnit: 1e9, lambdaUnit: 1e-3, timeS: 1e-9, timeUnit: 1e-9,
   distUnit: 1e-3, timeSide: 'time', tab: 'length',
   rSeries: 'E24', rDecade: 3, rMark: '3'
@@ -349,6 +382,10 @@ function fmt(x, sig = 6) {
   return s;
 }
 const isTransient = s => /^[-+]?\.?$/.test(String(s).trim());
+function epsText(v) {
+  const s = v < 1.001 ? v.toFixed(6) : v.toFixed(3);
+  return s.replace(/0+$/, '').replace(/\.$/, '');
+}
 
 const vswrToGamma = v => (v - 1) / (v + 1);
 const gammaToVswr = g => (1 + g) / (1 - g);
@@ -551,6 +588,51 @@ function renderTime(skip) {
   setRes('wave-time-out', fmt(tv), tu);
 }
 
+function renderMaterials() {
+  const sel = $('wave-material');
+  sel.textContent = '';
+  const custom = document.createElement('option');
+  custom.value = ''; custom.textContent = '自定义';
+  sel.appendChild(custom);
+  for (const group of [...new Set(MATERIALS.map(m => m.group))]) {
+    const og = document.createElement('optgroup');
+    og.label = group;
+    for (const m of MATERIALS.filter(x => x.group === group)) {
+      const o = document.createElement('option');
+      o.value = m.id;
+      o.textContent = `${m.label} — ${m.eps < 1.001 ? epsText(m.eps) : m.eps.toFixed(2)}`;
+      og.appendChild(o);
+    }
+    sel.appendChild(og);
+  }
+}
+function syncMaterialSelect() {
+  const sel = $('wave-material');
+  if (sel) sel.value = state.material || '';
+}
+function renderMatSource() {
+  const el = $('wave-mat-src');
+  if (!el) return;
+  if (state.epsMode === 'eff') {
+    el.textContent = 'εeff 需按线宽/板厚手填；材料预设只提供 εr。';
+    return;
+  }
+  const m = MATERIALS.find(x => x.id === state.material);
+  el.textContent = m
+    ? `${m.label}：${m.note} · ${m.source}`
+    : '自定义 εr；微带线请切换到 εeff 后手填。';
+}
+function applyEps(v, materialId) {
+  const oldLambda = wavelengthM(state.hz, state.eps);
+  const oldDist = (C0 / Math.sqrt(state.eps)) * state.timeS;
+  state.eps = v;
+  state.material = materialId || '';
+  if (state.waveSide === 'lambda') state.hz = freqHz(oldLambda, state.eps);
+  if (state.timeSide === 'dist') state.timeS = oldDist / (C0 / Math.sqrt(state.eps));
+  renderWave();
+  save();
+}
+
 function renderWave(skip) {
   const lambdaM = wavelengthM(state.hz, state.eps);
   const fv = state.hz / state.fUnit, lv = lambdaM / state.lambdaUnit;
@@ -568,6 +650,8 @@ function renderWave(skip) {
   $('wave-note').textContent = state.epsMode === 'er'
     ? '按均匀介质计算；微带线请切换为 εeff。'
     : '按微带线有效介电常数计算；εeff 由线宽/板厚决定。';
+  syncMaterialSelect();
+  renderMatSource();
   renderTime();
 }
 function blankWave() {
@@ -619,13 +703,20 @@ function onEps() {
   }
   if (v <= 0) { mark(input, true); setErr('wave-err', '介电常数必须大于 0'); blankWave(); return; }
   setErr('wave-err', v < 1 ? 'εr < 1 较少见，请确认输入' : '');
-  const oldLambda = wavelengthM(state.hz, state.eps);
-  const oldDist = (C0 / Math.sqrt(state.eps)) * state.timeS;
-  state.eps = v;
-  if (state.waveSide === 'lambda') state.hz = freqHz(oldLambda, state.eps);
-  if (state.timeSide === 'dist') state.timeS = oldDist / (C0 / Math.sqrt(state.eps));
-  renderWave();
-  save();
+  applyEps(v, '');
+}
+function onMaterial() {
+  const m = MATERIALS.find(x => x.id === $('wave-material').value);
+  if (!m) {
+    state.material = '';
+    renderMatSource();
+    save();
+    return;
+  }
+  state.epsMode = 'er';
+  $$('[data-eps]').forEach(b => b.classList.toggle('on', b.dataset.eps === 'er'));
+  $('wave-eps').value = epsText(m.eps);
+  applyEps(m.eps, m.id);
 }
 function onTime() {
   const input = $('wave-time'), raw = input.value, v = parseNum(raw);
@@ -753,6 +844,10 @@ function loadState() {
     if (d.timeSide === 'time' || d.timeSide === 'dist') state.timeSide = d.timeSide;
     if (d.epsMode === 'er' || d.epsMode === 'eff') state.epsMode = d.epsMode;
     if (d.waveSide === 'f' || d.waveSide === 'lambda') state.waveSide = d.waveSide;
+    if (typeof d.material === 'string' && state.epsMode === 'er') {
+      const m = MATERIALS.find(x => x.id === d.material);
+      if (m && Math.abs(state.eps - m.eps) <= Math.abs(m.eps) * 1e-12) state.material = m.id;
+    }
     if ([1, 1e3, 1e6, 1e9].includes(d.fUnit)) state.fUnit = d.fUnit;
     if ([1, 1e-2, 1e-3, 1e-6, 25.4e-6, 0.0254].includes(d.lambdaUnit)) state.lambdaUnit = d.lambdaUnit;
     if (['length', 'vswr', 'power', 'wave', 'res'].includes(d.tab)) state.tab = d.tab;
@@ -813,6 +908,7 @@ $('wave-time-unit').addEventListener('change', e => {
 $('wave-dist-unit-sel').addEventListener('change', e => {
   state.distUnit = Number(e.target.value); renderTime(); save();
 });
+$('wave-material').addEventListener('change', onMaterial);
 $$('[data-series]').forEach(btn => btn.addEventListener('click', () => {
   state.rSeries = btn.dataset.series;
   state.rMark = (state.rSeries === 'E96' || state.rSeries === 'E96+24') ? '4' : '3';
@@ -826,6 +922,7 @@ $('res-decade').addEventListener('change', e => {
 });
 $$('[data-eps]').forEach(btn => btn.addEventListener('click', () => {
   state.epsMode = btn.dataset.eps;
+  if (state.epsMode === 'eff') state.material = '';
   $$('[data-eps]').forEach(b => b.classList.toggle('on', b === btn));
   renderWave(); save();
 }));
@@ -844,11 +941,12 @@ tabBtns.forEach((btn, i) => {
 });
 
 loadState();
+renderMaterials();
 $('wave-f-unit').value = String(state.fUnit);
 $('wave-lambda-unit-sel').value = String(state.lambdaUnit);
 $('wave-time-unit').value = String(state.timeUnit);
 $('wave-dist-unit-sel').value = String(state.distUnit);
-$('wave-eps').value = fmt(state.eps);
+$('wave-eps').value = state.material ? epsText(state.eps) : fmt(state.eps);
 $$('[data-eps]').forEach(b => b.classList.toggle('on', b.dataset.eps === state.epsMode));
 renderLength();
 renderVswr();
