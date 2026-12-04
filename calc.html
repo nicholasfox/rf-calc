@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>RF Calc · 射频换算</title>
+<script>
+try {
+  const s = localStorage.getItem('rfcalc.theme');
+  document.documentElement.dataset.theme = s || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+} catch (e) {}
+</script>
+<style>
+:root{
+  --bg:#f3f3f3;--panel:#fff;--panel2:#fafafa;--field:#fff;--seg:#ececec;
+  --text:#1a1a1a;--muted:#666;--line:#e2e2e2;--accent:#0067c0;--accent2:#e8f2fb;
+  --danger:#c42b1c;--shadow:rgba(0,0,0,.07);--toast:#1f1f1f;--toastfg:#fff;
+  --mono:"Cascadia Mono","Consolas",monospace;
+  --sans:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+}
+:root[data-theme=dark]{
+  --bg:#1c1c1c;--panel:#262626;--panel2:#2d2d2d;--field:#202020;--seg:#333;
+  --text:#f2f2f2;--muted:#a0a0a0;--line:#3a3a3a;--accent:#60cdff;--accent2:#17364a;
+  --danger:#ff99a4;--shadow:rgba(0,0,0,.45);--toast:#f2f2f2;--toastfg:#111;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+.app{max-width:520px;margin:0 auto;padding:18px 16px 28px}
+.top{display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center;font:700 12px var(--sans);letter-spacing:.4px}
+h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
+.brand p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+.icon-btn{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);cursor:pointer;font-size:15px}
+.icon-btn:hover{border-color:var(--accent)}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;background:var(--seg);padding:3px;border-radius:10px;margin-top:14px}
+.tabs button{border:0;background:transparent;color:var(--muted);font:600 13px var(--sans);height:34px;border-radius:8px;cursor:pointer}
+.tabs button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 3px var(--shadow)}
+.card{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 1px 2px var(--shadow)}
+[role=tabpanel]:not([hidden]) .card{animation:rise .16s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(3px)}}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:12px}
+h2{font-size:14px;margin:0;font-weight:650}
+.hint{font-size:11px;color:var(--muted);white-space:nowrap}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:46px minmax(60px,1fr) 18px minmax(56px,auto) auto;gap:6px;align-items:center}
+.row-wave{grid-template-columns:18px minmax(40px,1fr) 68px 18px minmax(50px,auto) auto}
+.u{font-size:12px;color:var(--muted);white-space:nowrap}
+.u.end{text-align:left}
+.arrow{color:var(--muted);text-align:center;font-size:12px}
+.num{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text);padding:0 10px;text-align:right;font:600 16px var(--mono);min-width:0}
+.num:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent2)}
+.num.invalid{border-color:var(--danger);box-shadow:0 0 0 2px rgba(196,43,28,.15)}
+.res{font:650 16px var(--mono);font-variant-numeric:tabular-nums;text-align:right;cursor:copy;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.res:hover{color:var(--accent)}
+.row:focus-within .u{color:var(--accent)}
+.usel{height:40px;width:68px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text);padding:0 4px;font:500 12px var(--sans)}
+.usel:focus{outline:none;border-color:var(--accent)}
+.eps-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.eps-line label{font-size:12px;color:var(--muted)}
+.eps{width:84px;height:34px;flex:none}
+.seg{display:inline-flex;background:var(--seg);border-radius:8px;padding:2px}
+.seg button{border:0;background:transparent;color:var(--muted);font:600 11.5px var(--sans);padding:4px 9px;border-radius:6px;cursor:pointer}
+.seg button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px var(--shadow)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips:empty{display:none}
+.chip{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:4px 9px;font:500 11.5px var(--mono);cursor:copy;white-space:nowrap}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.subhead{display:flex;justify-content:space-between;gap:8px;margin:4px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;text-align:left;color:var(--text);cursor:copy;min-width:0}
+.stat:hover{border-color:var(--accent)}
+.stat span{display:block;font-size:10.5px;color:var(--muted);margin-bottom:2px}
+.stat b{display:block;font:600 12.5px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res-controls{display:grid;gap:7px}
+.ctrl-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ctrl-label{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.rsel{height:32px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--text);padding:0 6px;font:500 12px var(--sans);min-width:0}
+.rsel:focus{outline:none;border-color:var(--accent)}
+.res-meta{display:flex;justify-content:space-between;gap:8px;margin:9px 0 0;font-size:11px;color:var(--muted)}
+.res-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:330px;overflow:auto;padding:1px 3px 1px 1px;margin-top:7px;scrollbar-width:thin}
+.res-cell{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);padding:5px 7px;cursor:copy;min-width:0;text-align:left}
+.res-cell:hover{border-color:var(--accent)}
+.res-cell .rv{font:600 12.5px var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.res-cell .rc{font:500 11px var(--mono);color:var(--muted);white-space:nowrap}
+.res-cell .rc.none{opacity:.55}
+.note{font-size:11.5px;color:var(--muted);margin:9px 0 0}
+.err{min-height:15px;margin:5px 0 0;font-size:11.5px;color:var(--danger)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,8px);background:var(--toast);color:var(--toastfg);padding:7px 12px;border-radius:999px;font-size:12px;opacity:0;pointer-events:none;transition:.18s;z-index:9}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+[hidden]{display:none!important}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:400px){.app{padding:14px 10px 22px}.card{padding:13px}.row{grid-template-columns:42px minmax(50px,1fr) 16px minmax(48px,auto) auto}.row-wave{grid-template-columns:16px minmax(36px,1fr) 62px 16px minmax(44px,auto) auto}.hint{display:none}.res-grid{grid-template-columns:repeat(3,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+  <div class="brand">
+    <div class="logo">RF</div>
+    <div><h1>RF Calc</h1><p>射频单位与参数换算</p></div>
+  </div>
+  <button id="theme" class="icon-btn" type="button" title="切换主题" aria-label="切换主题">☾</button>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="计算模块">
+  <button role="tab" id="tab-length" data-tab="length" aria-controls="panel-length" aria-selected="true" tabindex="0">长度</button>
+  <button role="tab" id="tab-vswr" data-tab="vswr" aria-controls="panel-vswr" aria-selected="false" tabindex="-1">VSWR</button>
+  <button role="tab" id="tab-power" data-tab="power" aria-controls="panel-power" aria-selected="false" tabindex="-1">功率</button>
+  <button role="tab" id="tab-wave" data-tab="wave" aria-controls="panel-wave" aria-selected="false" tabindex="-1">波长</button>
+  <button role="tab" id="tab-res" data-tab="res" aria-controls="panel-res" aria-selected="false" tabindex="-1">电阻</button>
+</nav>
+
+<main>
+  <section role="tabpanel" id="panel-length" data-panel="length" aria-labelledby="tab-length">
+    <div class="card">
+      <div class="card-head"><h2>长度换算</h2><span class="hint">1 mil = 0.0254 mm</span></div>
+      <div class="rows">
+        <div class="row">
+          <span class="u">mil</span>
+          <input class="num" id="len-mil" inputmode="decimal" autocomplete="off" spellcheck="false" value="10" aria-label="mil 数值">
+          <span class="arrow" aria-hidden="true">→</span>
+          <output class="res" id="len-mm-out" title="点击复制">0.254</output>
+          <span class="u end">mm</span>
+        </div>
+        <div class="row">
+          <span class="u">mm</span>
+          <input class="num" id="len-mm" inputmode="decimal" autocomplete="off" spellcheck="false" value="0.254" aria-label="mm 数值">
+          <span class="arrow" aria-hidden="true">→</span>
+          <output class="res" id="len-mil-out" title="点击复制">10</output>
+          <span class="u end">mil</span>
+        </div>
+      </div>
+      <div class="chips" id="len-chips"></div>
+      <p class="err" id="len-err" role="status"></p>
+    </div>
+  </section>
+
+  <section role="tabpanel" id="panel-vswr" data-panel="vswr" aria-labelledby="tab-vswr" hidden>
+    <div class="card">
+      <div class="card-head"><h2>VSWR ↔ dB(Sxx)</h2><span class="hint">|Γ| = (VSWR−1)/(VSWR+1)</span></div>
+      <div class="rows">
+        <div class="row">
+          <span class="u">VSWR</span>
+          <input class="num" id="vswr-in" inputmode="decimal" autocomplete="off" spellcheck="false" value="2" aria-label="VSWR 数值">
+          <span class="arrow" aria-hidden="true">→</span>
+          <output class="res" id="vswr-s11-out" title="点击复制">-9.54243</output>
+          <span class="u end">dB</span>
+        </div>
+        <div class="row">
+          <span class="u">S11/RL</span>
+          <input class="num" id="vswr-db-in" inputmode="decimal" autocomplete="off" spellcheck="false" value="-9.54243" aria-label="S11 或回波损耗，dB">
+          <span class="arrow" aria-hidden="true">→</span>
+          <output class="res" id="vswr-out" title="点击复制">2</output>
+          <span class="u end">VSWR</span>
+        </div>
+      </div>
+      <p class="note">负值按 S11 解读，正值按回波损耗解读；0 dB 为全反射。</p>
+      <div class="chips" id="vswr-chips"></div>
+      <p class="err" id="vswr-err" role="status"></p>
+    </div>
+  </section>
+
+  <section role="tabpanel" id="panel-power" data-panel="power" aria-labelledby="tab-power" hidden>
+    <div class="card">
+      <div class="card-head"><h2>功率换算</h2><span class="hint">P(mW) = 10^(dBm/10)</span></div>
+      <div class="rows">
+        <div class="row">
+          <span class="u">dBm</span>
+          <input class="num" id="pwr-dbm" inputmode="decimal" autocomplete="off" spellcheck="false" value="30" aria-label="dBm 数值">
+          <span class="arrow" aria-hidden="true">→</span>
+          <output class="res" id="pwr-mw-out" title="点击复制">1000</output>
+          <span class="u end">mW</span>
+        </div>
+        <div class="row">
+          <span class="u">mW</span>
+          <input class="num" id="pwr-mw" inputmode="decimal" autocomplete="off" spellcheck="false" value="1000" aria-label="mW 数值">
+          <span class="arrow" aria-hidden="true">→</span>
+          <output class="res" id="pwr-dbm-out" title="点击复制">30</output>
+          <span class="u end">dBm</span>
+        </div>
+      </div>
+      <div class="chips" id="pwr-chips"></div>
+      <p class="err" id="pwr-err" role="status"></p>
+    </div>
+  </section>
+
+  <section role="tabpanel" id="panel-wave" data-panel="wave" aria-labelledby="tab-wave" hidden>
+    <div class="card">
+      <div class="card-head"><h2>波长计算</h2><span class="hint">λ = c / (f√ε)</span></div>
+      <div class="eps-line">
+        <label for="wave-eps" id="eps-label">相对介电常数 εr</label>
+        <input class="num eps" id="wave-eps" inputmode="decimal" autocomplete="off" spellcheck="false" value="1" aria-label="相对介电常数">
+        <div class="seg" role="group" aria-label="介电常数类型">
+          <button type="button" class="on" data-eps="er">εr</button>
+          <button type="button" data-eps="eff">εeff</button>
+        </div>
+      </div>
+      <div class="rows">
+        <div class="row row-wave">
+          <span class="u">f</span>
+          <input class="num" id="wave-f" inputmode="decimal" autocomplete="off" spellcheck="false" value="2.4" aria-label="频率数值">
+          <select class="usel" id="wave-f-unit" aria-label="频率单位">
+            <option value="1">Hz</option><option value="1000">kHz</option>
+            <option value="1000000">MHz</option><option value="1000000000" selected>GHz</option>
+          </select>
+          <span class="arrow" aria-hidden="true">→</span>
+          <output class="res" id="wave-lambda-out" title="点击复制">124.914</output>
+          <span class="u end" id="wave-lambda-unit">mm</span>
+        </div>
+        <div class="row row-wave">
+          <span class="u">λ</span>
+          <input class="num" id="wave-lambda" inputmode="decimal" autocomplete="off" spellcheck="false" value="124.914" aria-label="波长数值">
+          <select class="usel" id="wave-lambda-unit-sel" aria-label="波长单位">
+            <option value="1">m</option><option value="0.01">cm</option>
+            <option value="0.001" selected>mm</option><option value="0.000001">µm</option>
+            <option value="0.0000254">mil</option><option value="0.0254">in</option>
+          </select>
+          <span class="arrow" aria-hidden="true">→</span>
+          <output class="res" id="wave-f-out" title="点击复制">2.4</output>
+          <span class="u end" id="wave-f-unit-label">GHz</span>
+        </div>
+        <div class="subhead"><span>时间 ↔ 传播距离</span><span>d = t·c/√ε</span></div>
+        <div class="row row-wave">
+          <span class="u">t</span>
+          <input class="num" id="wave-time" inputmode="decimal" autocomplete="off" spellcheck="false" value="1" aria-label="时间数值">
+          <select class="usel" id="wave-time-unit" aria-label="时间单位">
+            <option value="1e-12">ps</option><option value="1e-9" selected>ns</option><option value="1e-6">µs</option>
+          </select>
+          <span class="arrow" aria-hidden="true">→</span>
+          <output class="res" id="wave-dist-out" title="点击复制">299.792</output>
+          <span class="u end" id="wave-dist-unit">mm</span>
+        </div>
+        <div class="row row-wave">
+          <span class="u">d</span>
+          <input class="num" id="wave-dist" inputmode="decimal" autocomplete="off" spellcheck="false" value="299.792" aria-label="距离数值">
+          <select class="usel" id="wave-dist-unit-sel" aria-label="距离单位">
+            <option value="0.001" selected>mm</option><option value="0.0000254">mil</option>
+            <option value="0.000001">µm</option><option value="0.01">cm</option>
+            <option value="0.0254">in</option><option value="1">m</option>
+          </select>
+          <span class="arrow" aria-hidden="true">→</span>
+          <output class="res" id="wave-time-out" title="点击复制">1</output>
+          <span class="u end" id="wave-time-unit-label">ns</span>
+        </div>
+      </div>
+      <div class="stats">
+        <button type="button" class="stat" id="stat-l0"><span>λ₀ 自由空间</span><b>--</b></button>
+        <button type="button" class="stat" id="stat-q"><span>λ/4</span><b>--</b></button>
+        <button type="button" class="stat" id="stat-h"><span>λ/2</span><b>--</b></button>
+      </div>
+      <p class="note" id="wave-note">按均匀介质计算；微带线请切换为 εeff。</p>
+      <p class="err" id="wave-err" role="status"></p>
+    </div>
+  </section>
+
+  <section role="tabpanel" id="panel-res" data-panel="res" aria-labelledby="tab-res" hidden>
+    <div class="card">
+      <div class="card-head"><h2>标准电阻值</h2><span class="hint">IEC 60063</span></div>
+      <div class="res-controls">
+        <div class="ctrl-line">
+          <span class="ctrl-label">系列</span>
+          <div class="seg" role="group" aria-label="电阻系列">
+            <button type="button" data-series="E6">E6</button>
+            <button type="button" data-series="E12">E12</button>
+            <button type="button" data-series="E24" class="on">E24</button>
+            <button type="button" data-series="E96">E96</button>
+            <button type="button" data-series="E96+24">E96+24</button>
+          </div>
+        </div>
+        <div class="ctrl-line">
+          <span class="ctrl-label">范围</span>
+          <select class="rsel" id="res-decade" aria-label="电阻范围">
+            <option value="0">1–10 Ω</option>
+            <option value="1">10–100 Ω</option>
+            <option value="2">100 Ω–1 kΩ</option>
+            <option value="3" selected>1–10 kΩ</option>
+            <option value="4">10–100 kΩ</option>
+            <option value="5">100 kΩ–1 MΩ</option>
+            <option value="6">1–10 MΩ</option>
+          </select>
+          <span class="ctrl-label">标记</span>
+          <div class="seg" role="group" aria-label="标记方式">
+            <button type="button" data-mark="3" class="on">3 位</button>
+            <button type="button" data-mark="4">4 位</button>
+            <button type="button" data-mark="rkm">RKM</button>
+          </div>
+        </div>
+      </div>
+      <div class="res-meta"><span id="res-count">24 个/十倍频</span><span id="res-sub">E24 · 1–10 kΩ · 3 位码</span></div>
+      <div class="res-grid" id="res-grid"></div>
+      <p class="note">3 位码用 2 位有效数字，仅 E6/E12/E24 能精确表示；4 位码用 3 位有效数字；RKM 用 R/K/M 代替小数点。点击卡片复制阻值与标记。</p>
+      <p class="err" id="res-err" role="status"></p>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+<script>
+'use strict';
+const C0 = 299792458, MIL = 25.4e-6;
+const E6 = [1, 1.5, 2.2, 3.3, 4.7, 6.8];
+const E12 = [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
+const E24 = [1, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2, 2.2, 2.4, 2.7, 3, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1];
+const E96 = [1, 1.02, 1.05, 1.07, 1.1, 1.13, 1.15, 1.18, 1.21, 1.24, 1.27, 1.3, 1.33, 1.37, 1.4, 1.43, 1.47, 1.5, 1.54, 1.58, 1.62, 1.65, 1.69, 1.74, 1.78, 1.82, 1.87, 1.91, 1.96, 2, 2.05, 2.1, 2.15, 2.21, 2.26, 2.32, 2.37, 2.43, 2.49, 2.55, 2.61, 2.67, 2.74, 2.8, 2.87, 2.94, 3.01, 3.09, 3.16, 3.24, 3.32, 3.4, 3.48, 3.57, 3.65, 3.74, 3.83, 3.92, 4.02, 4.12, 4.22, 4.32, 4.42, 4.53, 4.64, 4.75, 4.87, 4.99, 5.11, 5.23, 5.36, 5.49, 5.62, 5.76, 5.9, 6.04, 6.19, 6.34, 6.49, 6.65, 6.81, 6.98, 7.15, 7.32, 7.5, 7.68, 7.87, 8.06, 8.25, 8.45, 8.66, 8.87, 9.09, 9.31, 9.53, 9.76];
+const RES_BASES = {
+  E6, E12, E24, E96,
+  'E96+24': [...new Set([...E96, ...E24])].sort((a, b) => a - b)
+};
+const RES_DECADES = [
+  { label: '1–10 Ω', d: 0 }, { label: '10–100 Ω', d: 1 },
+  { label: '100 Ω–1 kΩ', d: 2 }, { label: '1–10 kΩ', d: 3 },
+  { label: '10–100 kΩ', d: 4 }, { label: '100 kΩ–1 MΩ', d: 5 },
+  { label: '1–10 MΩ', d: 6 }
+];
+const $ = id => document.getElementById(id);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const state = {
+  lenM: 10 * MIL, gamma: 1 / 3, mw: 1000,
+  hz: 2.4e9, eps: 1, epsMode: 'er', waveSide: 'f',
+  fUnit: 1e9, lambdaUnit: 1e-3, timeS: 1e-9, timeUnit: 1e-9,
+  distUnit: 1e-3, timeSide: 'time', tab: 'length',
+  rSeries: 'E24', rDecade: 3, rMark: '3'
+};
+
+function parseNum(s) {
+  const t = String(s).trim().replace(/\s+/g, '').replace(/[−–—]/g, '-');
+  if (!t || /^[-+]?\.?$/.test(t)) return NaN;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : NaN;
+}
+function fmt(x, sig = 6) {
+  if (!Number.isFinite(x)) return x > 0 ? '∞' : '-∞';
+  if (x === 0) return '0';
+  const a = Math.abs(x);
+  let s;
+  if (a >= 1e7 || a < 1e-4) {
+    s = x.toExponential(sig - 1);
+    const [m, e] = s.split('e');
+    s = m.replace(/\.?0+$/, '') + 'e' + Number(e);
+  } else {
+    s = x.toPrecision(sig);
+    if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  }
+  return s;
+}
+const isTransient = s => /^[-+]?\.?$/.test(String(s).trim());
+
+const vswrToGamma = v => (v - 1) / (v + 1);
+const gammaToVswr = g => (1 + g) / (1 - g);
+const gammaToS11 = g => g <= 0 ? -Infinity : 20 * Math.log10(g);
+const dbToGamma = db => db >= 0 ? Math.pow(10, -db / 20) : Math.pow(10, db / 20);
+const gammaToMismatch = g => -10 * Math.log10(1 - g * g);
+const dbmToMw = d => Math.pow(10, d / 10);
+const mwToDbm = m => 10 * Math.log10(m);
+const wavelengthM = (hz, eps) => C0 / (hz * Math.sqrt(eps));
+const freqHz = (lambdaM, eps) => C0 / (lambdaM * Math.sqrt(eps));
+
+function setRes(id, val, unit) {
+  const el = $(id);
+  el.textContent = val;
+  el.dataset.copy = unit ? `${val} ${unit}` : val;
+  el.title = '点击复制' + (unit ? ` ${val} ${unit}` : '');
+}
+function setChips(id, arr) {
+  const box = $(id);
+  box.textContent = '';
+  for (const text of arr) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = text;
+    b.dataset.copy = text; b.title = '点击复制';
+    box.appendChild(b);
+  }
+}
+function setStat(id, val, unit) {
+  const btn = $(id), b = btn.querySelector('b');
+  b.textContent = `${val} ${unit}`;
+  btn.dataset.copy = b.textContent;
+  btn.title = '点击复制';
+}
+function setErr(id, msg) { $(id).textContent = msg || ''; }
+function mark(input, bad) { input.classList.toggle('invalid', !!bad); }
+
+function renderLength(skip) {
+  const m = state.lenM, mil = m / MIL, mm = m / 1e-3;
+  if (skip !== 'mil') $('len-mil').value = fmt(mil);
+  if (skip !== 'mm') $('len-mm').value = fmt(mm);
+  setRes('len-mm-out', fmt(mm), 'mm');
+  setRes('len-mil-out', fmt(mil), 'mil');
+  setChips('len-chips', [`${fmt(m / 1e-6)} µm`, `${fmt(m / 0.0254)} in`, `${fmt(m / 1e-2)} cm`]);
+}
+function blankLength() {
+  setRes('len-mm-out', '—'); setRes('len-mil-out', '—');
+  setChips('len-chips', []);
+}
+function onLength(side, input) {
+  const raw = input.value, v = parseNum(raw);
+  mark(input, false);
+  if (Number.isNaN(v)) {
+    if (!isTransient(raw)) { mark(input, true); setErr('len-err', '请输入有效数字'); }
+    else setErr('len-err', '');
+    blankLength(); return;
+  }
+  if (v < 0) { mark(input, true); setErr('len-err', '长度不能为负'); blankLength(); return; }
+  setErr('len-err', '');
+  state.lenM = side === 'mil' ? v * MIL : v * 1e-3;
+  renderLength(side);
+  save();
+}
+
+function renderVswr(skip) {
+  const g = state.gamma, v = gammaToVswr(g), s11 = gammaToS11(g);
+  if (skip !== 'vswr') $('vswr-in').value = fmt(v);
+  if (skip !== 'db') $('vswr-db-in').value = fmt(s11);
+  setRes('vswr-s11-out', fmt(s11), 'dB');
+  setRes('vswr-out', fmt(v));
+  setChips('vswr-chips', [
+    `|Γ| ${fmt(g)}`, `RL ${fmt(-s11)} dB`,
+    `失配 ${fmt(gammaToMismatch(g))} dB`, `反射 ${fmt(g * g * 100)}%`
+  ]);
+}
+function blankVswr() {
+  setRes('vswr-s11-out', '—'); setRes('vswr-out', '—');
+  setChips('vswr-chips', []);
+}
+function onVswr() {
+  const input = $('vswr-in'), raw = input.value, v = parseNum(raw);
+  mark(input, false);
+  if (Number.isNaN(v)) {
+    if (!isTransient(raw)) { mark(input, true); setErr('vswr-err', '请输入有效数字'); }
+    else setErr('vswr-err', '');
+    blankVswr(); return;
+  }
+  if (v < 1) { mark(input, true); setErr('vswr-err', 'VSWR 必须 ≥ 1'); blankVswr(); return; }
+  setErr('vswr-err', '');
+  state.gamma = vswrToGamma(v);
+  renderVswr('vswr');
+  save();
+}
+function onDb() {
+  const input = $('vswr-db-in'), raw = input.value, db = parseNum(raw);
+  mark(input, false);
+  if (Number.isNaN(db)) {
+    if (!isTransient(raw)) { mark(input, true); setErr('vswr-err', '请输入有效数字'); }
+    else setErr('vswr-err', '');
+    blankVswr(); return;
+  }
+  setErr('vswr-err', '');
+  state.gamma = dbToGamma(db);
+  renderVswr('db');
+  save();
+}
+
+function selectTab(name) {
+  $$('.tabs [role=tab]').forEach(b => {
+    const on = b.dataset.tab === name;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on);
+    b.tabIndex = on ? 0 : -1;
+  });
+  $$('[role=tabpanel]').forEach(p => { p.hidden = p.dataset.panel !== name; });
+  state.tab = name;
+  save();
+}
+
+let saveT;
+function save() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try { localStorage.setItem('rfcalc.state', JSON.stringify(state)); } catch (e) {}
+  }, 150);
+}
+
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $('theme').textContent = t === 'dark' ? '☀' : '☾';
+}
+$('theme').addEventListener('click', () => {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(t);
+  try { localStorage.setItem('rfcalc.theme', t); } catch (e) {}
+});
+applyTheme(document.documentElement.dataset.theme || 'light');
+
+function renderPower(skip) {
+  const mw = state.mw, dbm = mwToDbm(mw);
+  if (skip !== 'dbm') $('pwr-dbm').value = fmt(dbm);
+  if (skip !== 'mw') $('pwr-mw').value = fmt(mw);
+  setRes('pwr-mw-out', fmt(mw), 'mW');
+  setRes('pwr-dbm-out', fmt(dbm), 'dBm');
+  setChips('pwr-chips', [
+    `${fmt(mw / 1000)} W`, `${fmt(dbm - 30)} dBW`,
+    `${fmt(Math.sqrt((mw / 1000) * 50))} Vrms @50Ω`
+  ]);
+}
+function blankPower() {
+  setRes('pwr-mw-out', '—'); setRes('pwr-dbm-out', '—');
+  setChips('pwr-chips', []);
+}
+function onDbm() {
+  const input = $('pwr-dbm'), raw = input.value, dbm = parseNum(raw);
+  mark(input, false);
+  if (Number.isNaN(dbm)) {
+    if (!isTransient(raw)) { mark(input, true); setErr('pwr-err', '请输入有效数字'); }
+    else setErr('pwr-err', '');
+    blankPower(); return;
+  }
+  const mw = dbmToMw(dbm);
+  if (!Number.isFinite(mw) || mw <= 0) {
+    mark(input, true); setErr('pwr-err', '超出可计算范围'); blankPower(); return;
+  }
+  setErr('pwr-err', '');
+  state.mw = mw;
+  renderPower('dbm');
+  save();
+}
+function onMw() {
+  const input = $('pwr-mw'), raw = input.value, mw = parseNum(raw);
+  mark(input, false);
+  if (Number.isNaN(mw)) {
+    if (!isTransient(raw)) { mark(input, true); setErr('pwr-err', '请输入有效数字'); }
+    else setErr('pwr-err', '');
+    blankPower(); return;
+  }
+  if (mw <= 0) { mark(input, true); setErr('pwr-err', '功率必须大于 0'); blankPower(); return; }
+  setErr('pwr-err', '');
+  state.mw = mw;
+  renderPower('mw');
+  save();
+}
+
+const fUnitLabel = () => $('wave-f-unit').selectedOptions[0].textContent;
+const lUnitLabel = () => $('wave-lambda-unit-sel').selectedOptions[0].textContent;
+const timeUnitLabel = () => $('wave-time-unit').selectedOptions[0].textContent;
+const distUnitLabel = () => $('wave-dist-unit-sel').selectedOptions[0].textContent;
+
+function renderTime(skip) {
+  const d = (C0 / Math.sqrt(state.eps)) * state.timeS;
+  const tv = state.timeS / state.timeUnit;
+  const dv = d / state.distUnit;
+  if (skip !== 'time') $('wave-time').value = fmt(tv);
+  if (skip !== 'dist') $('wave-dist').value = fmt(dv);
+  const tu = timeUnitLabel(), du = distUnitLabel();
+  $('wave-dist-unit').textContent = du;
+  $('wave-time-unit-label').textContent = tu;
+  setRes('wave-dist-out', fmt(dv), du);
+  setRes('wave-time-out', fmt(tv), tu);
+}
+
+function renderWave(skip) {
+  const lambdaM = wavelengthM(state.hz, state.eps);
+  const fv = state.hz / state.fUnit, lv = lambdaM / state.lambdaUnit;
+  if (skip !== 'f') $('wave-f').value = fmt(fv);
+  if (skip !== 'lambda') $('wave-lambda').value = fmt(lv);
+  const fu = fUnitLabel(), lu = lUnitLabel();
+  $('wave-lambda-unit').textContent = lu;
+  $('wave-f-unit-label').textContent = fu;
+  setRes('wave-lambda-out', fmt(lv), lu);
+  setRes('wave-f-out', fmt(fv), fu);
+  setStat('stat-l0', fmt((C0 / state.hz) / state.lambdaUnit), lu);
+  setStat('stat-q', fmt(lambdaM / 4 / state.lambdaUnit), lu);
+  setStat('stat-h', fmt(lambdaM / 2 / state.lambdaUnit), lu);
+  $('eps-label').textContent = state.epsMode === 'er' ? '相对介电常数 εr' : '有效介电常数 εeff';
+  $('wave-note').textContent = state.epsMode === 'er'
+    ? '按均匀介质计算；微带线请切换为 εeff。'
+    : '按微带线有效介电常数计算；εeff 由线宽/板厚决定。';
+  renderTime();
+}
+function blankWave() {
+  setRes('wave-lambda-out', '—'); setRes('wave-f-out', '—');
+  setRes('wave-dist-out', '—'); setRes('wave-time-out', '—');
+  for (const id of ['stat-l0', 'stat-q', 'stat-h']) {
+    const btn = $(id);
+    btn.querySelector('b').textContent = '—';
+    btn.dataset.copy = '';
+  }
+}
+function onWaveF() {
+  const input = $('wave-f'), raw = input.value, v = parseNum(raw);
+  mark(input, false);
+  if (Number.isNaN(v)) {
+    if (!isTransient(raw)) { mark(input, true); setErr('wave-err', '请输入有效数字'); }
+    else setErr('wave-err', '');
+    blankWave(); return;
+  }
+  if (v <= 0) { mark(input, true); setErr('wave-err', '频率必须大于 0'); blankWave(); return; }
+  setErr('wave-err', '');
+  state.hz = v * state.fUnit;
+  state.waveSide = 'f';
+  renderWave('f');
+  save();
+}
+function onWaveLambda() {
+  const input = $('wave-lambda'), raw = input.value, v = parseNum(raw);
+  mark(input, false);
+  if (Number.isNaN(v)) {
+    if (!isTransient(raw)) { mark(input, true); setErr('wave-err', '请输入有效数字'); }
+    else setErr('wave-err', '');
+    blankWave(); return;
+  }
+  if (v <= 0) { mark(input, true); setErr('wave-err', '波长必须大于 0'); blankWave(); return; }
+  setErr('wave-err', '');
+  state.hz = freqHz(v * state.lambdaUnit, state.eps);
+  state.waveSide = 'lambda';
+  renderWave('lambda');
+  save();
+}
+function onEps() {
+  const input = $('wave-eps'), raw = input.value, v = parseNum(raw);
+  mark(input, false);
+  if (Number.isNaN(v)) {
+    if (!isTransient(raw)) { mark(input, true); setErr('wave-err', '请输入有效数字'); }
+    else setErr('wave-err', '');
+    blankWave(); return;
+  }
+  if (v <= 0) { mark(input, true); setErr('wave-err', '介电常数必须大于 0'); blankWave(); return; }
+  setErr('wave-err', v < 1 ? 'εr < 1 较少见，请确认输入' : '');
+  const oldLambda = wavelengthM(state.hz, state.eps);
+  const oldDist = (C0 / Math.sqrt(state.eps)) * state.timeS;
+  state.eps = v;
+  if (state.waveSide === 'lambda') state.hz = freqHz(oldLambda, state.eps);
+  if (state.timeSide === 'dist') state.timeS = oldDist / (C0 / Math.sqrt(state.eps));
+  renderWave();
+  save();
+}
+function onTime() {
+  const input = $('wave-time'), raw = input.value, v = parseNum(raw);
+  mark(input, false);
+  if (Number.isNaN(v)) {
+    if (!isTransient(raw)) { mark(input, true); setErr('wave-err', '请输入有效数字'); }
+    else setErr('wave-err', '');
+    setRes('wave-dist-out', '—'); setRes('wave-time-out', '—'); return;
+  }
+  if (v <= 0) {
+    mark(input, true); setErr('wave-err', '时间必须大于 0');
+    setRes('wave-dist-out', '—'); setRes('wave-time-out', '—'); return;
+  }
+  setErr('wave-err', '');
+  state.timeS = v * state.timeUnit;
+  state.timeSide = 'time';
+  renderTime('time');
+  save();
+}
+function onDist() {
+  const input = $('wave-dist'), raw = input.value, v = parseNum(raw);
+  mark(input, false);
+  if (Number.isNaN(v)) {
+    if (!isTransient(raw)) { mark(input, true); setErr('wave-err', '请输入有效数字'); }
+    else setErr('wave-err', '');
+    setRes('wave-dist-out', '—'); setRes('wave-time-out', '—'); return;
+  }
+  if (v <= 0) {
+    mark(input, true); setErr('wave-err', '距离必须大于 0');
+    setRes('wave-dist-out', '—'); setRes('wave-time-out', '—'); return;
+  }
+  setErr('wave-err', '');
+  state.timeS = (v * state.distUnit) / (C0 / Math.sqrt(state.eps));
+  state.timeSide = 'dist';
+  renderTime('dist');
+  save();
+}
+
+const trimNum = s => s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+function resDisplay(b, d) {
+  const v = b * Math.pow(10, d);
+  const u = v >= 1e6 ? 6 : v >= 1e3 ? 3 : 0;
+  return {
+    text: trimNum((v / Math.pow(10, u)).toFixed(3)),
+    unit: u === 0 ? 'Ω' : u === 3 ? 'kΩ' : 'MΩ'
+  };
+}
+function code3(b, d) {
+  const m2 = b * 10;
+  if (Math.abs(m2 - Math.round(m2)) > 1e-9) return '—';
+  const m = Math.round(m2), exp = d - 1;
+  if (exp < 0) return `${Math.floor(m / 10)}R${m % 10}`;
+  if (exp > 9) return '—';
+  return `${m}${exp}`;
+}
+function code4(b, d) {
+  const m = Math.round(b * 100), exp = d - 2;
+  if (exp < 0) {
+    return d === 0
+      ? `${Math.floor(m / 100)}R${String(m % 100).padStart(2, '0')}`
+      : `${Math.floor(m / 10)}R${m % 10}`;
+  }
+  if (exp > 9) return '—';
+  return `${m}${exp}`;
+}
+function codeRkm(b, d) {
+  const v = b * Math.pow(10, d);
+  const u = v >= 1e6 ? 6 : v >= 1e3 ? 3 : 0;
+  const k = d - u, m = String(Math.round(b * 100)).padStart(3, '0');
+  const letter = u === 0 ? 'R' : u === 3 ? 'K' : 'M';
+  if (k === 0) {
+    const after = m.slice(1).replace(/0+$/, '') || '0';
+    return `${m[0]}${letter}${after}`;
+  }
+  if (k === 1) return m[2] === '0' ? `${m.slice(0, 2)}${letter}` : `${m.slice(0, 2)}${letter}${m[2]}`;
+  return `${m}${letter}`;
+}
+function resCode(b, d) {
+  if (state.rMark === '3') return code3(b, d);
+  if (state.rMark === '4') return code4(b, d);
+  return codeRkm(b, d);
+}
+function renderRes() {
+  const bases = RES_BASES[state.rSeries], base = RES_DECADES[state.rDecade];
+  $$('[data-series]').forEach(b => b.classList.toggle('on', b.dataset.series === state.rSeries));
+  $$('[data-mark]').forEach(b => b.classList.toggle('on', b.dataset.mark === state.rMark));
+  $('res-decade').value = String(state.rDecade);
+  const entries = bases.map(b => ({ b, d: base.d }));
+  if (base.d === 6) entries.push({ b: 1, d: 7 });
+  const grid = $('res-grid');
+  grid.textContent = '';
+  for (const { b, d } of entries) {
+    const disp = resDisplay(b, d), code = resCode(b, d);
+    const cell = document.createElement('button');
+    cell.type = 'button'; cell.className = 'res-cell';
+    const rv = document.createElement('span');
+    rv.className = 'rv'; rv.textContent = `${disp.text} ${disp.unit}`;
+    const rc = document.createElement('span');
+    rc.className = 'rc' + (code === '—' ? ' none' : ''); rc.textContent = code;
+    cell.append(rv, rc);
+    cell.dataset.copy = code === '—' ? `${disp.text} ${disp.unit}` : `${disp.text} ${disp.unit} ${code}`;
+    cell.title = code === '—'
+      ? `点击复制 ${disp.text} ${disp.unit}（该值需 4 位码）`
+      : '点击复制 ' + cell.dataset.copy;
+    if (code === '—') rc.title = '该值需 4 位码';
+    grid.appendChild(cell);
+  }
+  const markName = state.rMark === '3' ? '3 位码' : state.rMark === '4' ? '4 位码' : 'RKM';
+  $('res-count').textContent = `${bases.length} 个/十倍频 · 滚动查看`;
+  $('res-sub').textContent = `${state.rSeries} · ${base.label} · ${markName}`;
+}
+
+function loadState() {
+  try {
+    const d = JSON.parse(localStorage.getItem('rfcalc.state') || 'null');
+    if (!d) return;
+    if (Number.isFinite(d.lenM) && d.lenM >= 0) state.lenM = d.lenM;
+    if (Number.isFinite(d.gamma) && d.gamma >= 0 && d.gamma <= 1) state.gamma = d.gamma;
+    if (Number.isFinite(d.mw) && d.mw > 0) state.mw = d.mw;
+    if (Number.isFinite(d.hz) && d.hz > 0) state.hz = d.hz;
+    if (Number.isFinite(d.eps) && d.eps > 0) state.eps = d.eps;
+    if (Number.isFinite(d.timeS) && d.timeS > 0) state.timeS = d.timeS;
+    if ([1e-12, 1e-9, 1e-6].includes(d.timeUnit)) state.timeUnit = d.timeUnit;
+    if ([1e-2, 1e-3, 1e-6, 25.4e-6, 0.0254, 1].includes(d.distUnit)) state.distUnit = d.distUnit;
+    if (d.timeSide === 'time' || d.timeSide === 'dist') state.timeSide = d.timeSide;
+    if (d.epsMode === 'er' || d.epsMode === 'eff') state.epsMode = d.epsMode;
+    if (d.waveSide === 'f' || d.waveSide === 'lambda') state.waveSide = d.waveSide;
+    if ([1, 1e3, 1e6, 1e9].includes(d.fUnit)) state.fUnit = d.fUnit;
+    if ([1, 1e-2, 1e-3, 1e-6, 25.4e-6, 0.0254].includes(d.lambdaUnit)) state.lambdaUnit = d.lambdaUnit;
+    if (['length', 'vswr', 'power', 'wave', 'res'].includes(d.tab)) state.tab = d.tab;
+    if (Object.prototype.hasOwnProperty.call(RES_BASES, d.rSeries)) state.rSeries = d.rSeries;
+    if (Number.isInteger(d.rDecade) && d.rDecade >= 0 && d.rDecade <= 6) state.rDecade = d.rDecade;
+    if (['3', '4', 'rkm'].includes(d.rMark)) state.rMark = d.rMark;
+  } catch (e) {}
+}
+
+let toastT;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('show'), 1400);
+}
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败'); }
+  ta.remove();
+}
+function copyText(text) {
+  const done = () => toast('已复制 ' + text);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else fallbackCopy(text, done);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-copy]');
+  if (!t) return;
+  const text = t.dataset.copy || t.textContent;
+  if (text && text !== '—') copyText(text);
+});
+
+$('len-mil').addEventListener('input', e => onLength('mil', e.target));
+$('len-mm').addEventListener('input', e => onLength('mm', e.target));
+$('vswr-in').addEventListener('input', onVswr);
+$('vswr-db-in').addEventListener('input', onDb);
+$('pwr-dbm').addEventListener('input', onDbm);
+$('pwr-mw').addEventListener('input', onMw);
+$('wave-f').addEventListener('input', onWaveF);
+$('wave-lambda').addEventListener('input', onWaveLambda);
+$('wave-eps').addEventListener('input', onEps);
+$('wave-time').addEventListener('input', onTime);
+$('wave-dist').addEventListener('input', onDist);
+$('wave-f-unit').addEventListener('change', e => {
+  state.fUnit = Number(e.target.value); renderWave(); save();
+});
+$('wave-lambda-unit-sel').addEventListener('change', e => {
+  state.lambdaUnit = Number(e.target.value); renderWave(); save();
+});
+$('wave-time-unit').addEventListener('change', e => {
+  state.timeUnit = Number(e.target.value); renderTime(); save();
+});
+$('wave-dist-unit-sel').addEventListener('change', e => {
+  state.distUnit = Number(e.target.value); renderTime(); save();
+});
+$$('[data-series]').forEach(btn => btn.addEventListener('click', () => {
+  state.rSeries = btn.dataset.series;
+  state.rMark = (state.rSeries === 'E96' || state.rSeries === 'E96+24') ? '4' : '3';
+  renderRes(); save();
+}));
+$$('[data-mark]').forEach(btn => btn.addEventListener('click', () => {
+  state.rMark = btn.dataset.mark; renderRes(); save();
+}));
+$('res-decade').addEventListener('change', e => {
+  state.rDecade = Number(e.target.value); renderRes(); save();
+});
+$$('[data-eps]').forEach(btn => btn.addEventListener('click', () => {
+  state.epsMode = btn.dataset.eps;
+  $$('[data-eps]').forEach(b => b.classList.toggle('on', b === btn));
+  renderWave(); save();
+}));
+
+const tabBtns = $$('.tabs [role=tab]');
+tabBtns.forEach((btn, i) => {
+  btn.addEventListener('click', () => selectTab(btn.dataset.tab));
+  btn.addEventListener('keydown', e => {
+    let j = -1;
+    if (e.key === 'ArrowRight') j = (i + 1) % tabBtns.length;
+    else if (e.key === 'ArrowLeft') j = (i - 1 + tabBtns.length) % tabBtns.length;
+    else if (e.key === 'Home') j = 0;
+    else if (e.key === 'End') j = tabBtns.length - 1;
+    if (j >= 0) { e.preventDefault(); tabBtns[j].focus(); selectTab(tabBtns[j].dataset.tab); }
+  });
+});
+
+loadState();
+$('wave-f-unit').value = String(state.fUnit);
+$('wave-lambda-unit-sel').value = String(state.lambdaUnit);
+$('wave-time-unit').value = String(state.timeUnit);
+$('wave-dist-unit-sel').value = String(state.distUnit);
+$('wave-eps').value = fmt(state.eps);
+$$('[data-eps]').forEach(b => b.classList.toggle('on', b.dataset.eps === state.epsMode));
+renderLength();
+renderVswr();
+renderPower();
+renderWave();
+renderRes();
+selectTab(state.tab);
+
+</script>
+
+</body>
+</html>
